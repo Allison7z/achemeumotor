@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Achemeumotor – Cálculo de motores trifásicos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: { ink:'#0f141a', steel:'#18212b', plate:'#212d39', edge:'#334255', amber:'#ffb020', ember:'#ff6a1a' },
+  fontFamily: { sans:['Barlow','system-ui','sans-serif'], display:['Barlow Condensed','Barlow','sans-serif'] }
+}}};
+</script>
+<style>
+  body{background:#0f141a;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.015) 0 2px,transparent 2px 10px)}
+  input:focus,select:focus,button:focus-visible{outline:2px solid #ffb020;outline-offset:2px}
+  .field{width:100%;background:#0f141a;border:1px solid #334255;border-radius:6px;padding:.7rem .8rem;color:#f2f5f8}
+  .field:disabled{opacity:.4}
+  @media (prefers-reduced-motion:no-preference){.pop{animation:pop .35s ease-out}@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body class="font-sans text-slate-200 min-h-screen">
+<header class="border-b-4 border-amber bg-steel">
+  <div class="max-w-3xl mx-auto px-4 py-5 flex items-center gap-4">
+    <svg width="64" height="52" viewBox="0 0 64 52" aria-hidden="true" class="shrink-0">
+      <!-- Pés de fixação -->
+      <path d="M16 40l-3 7h9l2-5M40 40l2 5h9l-3-7" fill="#00447c" stroke="#38bdf8" stroke-width="1"/>
+      <rect x="11" y="46" width="12" height="3" rx="1" fill="#00579d"/>
+      <rect x="41" y="46" width="12" height="3" rx="1" fill="#00579d"/>
+      <!-- Caixa de ligação superior -->
+      <rect x="23" y="4" width="16" height="9" rx="1.5" fill="#0066b8" stroke="#38bdf8" stroke-width="1"/>
+      <rect x="22" y="3" width="18" height="2.5" rx="1" fill="#0284c7"/>
+      <circle cx="38" cy="8.5" r="2" fill="#0f141a" stroke="#94a3b8" stroke-width="1"/>
+      <!-- Tampa traseira (defletora do ventilador) -->
+      <path d="M13 14h4v26h-4c-4.5 0-7-5.5-7-13s2.5-13 7-13z" fill="#004c8c" stroke="#38bdf8" stroke-width="1"/>
+      <!-- Carcaça principal com aletas de refrigeração -->
+      <rect x="17" y="13" width="27" height="28" rx="2" fill="#00579d" stroke="#38bdf8" stroke-width="1"/>
+      <line x1="18" y1="17" x2="43" y2="17" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="18" y1="21" x2="43" y2="21" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="18" y1="25" x2="43" y2="25" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="18" y1="29" x2="43" y2="29" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="18" y1="33" x2="43" y2="33" stroke="#0284c7" stroke-width="1.6"/>
+      <line x1="18" y1="37" x2="43" y2="37" stroke="#0284c7" stroke-width="1.6"/>
+      <!-- Tampa dianteira e mancal -->
+      <path d="M44 14h4c2.5 0 4 5.5 4 13s-1.5 13-4 13h-4V14z" fill="#0066b8" stroke="#38bdf8" stroke-width="1"/>
+      <rect x="51" y="21" width="3" height="12" rx="1" fill="#0284c7"/>
+      <!-- Eixo metálico com chaveta -->
+      <rect x="54" y="24" width="9" height="6" rx="1" fill="#cbd5e1"/>
+      <rect x="56" y="24" width="5" height="1.5" fill="#64748b"/>
+    </svg>
+    <div>
+      <h1 class="font-display text-3xl font-bold leading-none text-white">Achemeumotor</h1>
+      <p class="text-sm text-slate-300 mt-1">Corrente, fechamento, partida, cabos (NBR 5410) e limites da rede — 127V a 440V (mono, bi e trifásico)</p>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-3xl mx-auto px-4 py-6 space-y-6">
+  <section class="bg-steel border border-edge rounded-xl p-5">
+    <h2 class="font-display text-2xl text-amber mb-4">Dados do motor</h2>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="pot">Potência</label>
+        <div class="flex gap-2">
+          <input id="pot" type="number" inputmode="decimal" min="0" step="any" placeholder="ex: 5" class="field">
+          <select id="un" class="field !w-28"><option value="cv">cv</option><option value="hp">HP</option></select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="v">Tensão da rede</label>
+        <select id="v" class="field">
+          <option value="127M">127V Monofásico (Fase + Neutro)</option>
+          <option value="220M">220V Bifásico / Monofásico (2 Fases ou F + N)</option>
+          <option value="220" selected>220V Trifásico</option>
+          <option value="380">380V Trifásico</option>
+          <option value="440">440V Trifásico</option>
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-sm text-slate-400 mb-1" for="pontas">Número de pontas</label>
+        <select id="pontas" class="field">
+          <option value="4">4 pontas (monofásico)</option>
+          <option value="6" selected>6 pontas (3 bobinas)</option>
+          <option value="9">9 pontas (6 bobinas · estrela interna)</option>
+          <option value="12">12 pontas (6 bobinas)</option>
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-sm text-slate-400 mb-1" for="placa">Estado da placa</label>
+        <select id="placa" class="field">
+          <option value="apagada">Placa apagada (estimar valores médios)</option>
+          <option value="dados">Tenho dados da placa</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="rend">Rendimento (%)</label>
+        <input id="rend" type="number" inputmode="decimal" min="1" max="100" step="any" placeholder="ex: 87" class="field" disabled>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="fp">Fator de potência (cos φ)</label>
+        <input id="fp" type="number" inputmode="decimal" min="0.1" max="1" step="any" placeholder="ex: 0,84" class="field" disabled>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="ipin">Relação Ip/In</label>
+        <input id="ipin" type="number" inputmode="decimal" min="1" step="any" value="6.5" class="field">
+      </div>
+
+      <div class="sm:col-span-2 border-t border-edge pt-4 mt-1">
+        <h3 class="font-display text-xl text-amber">Partida e fornecimento</h3>
+        <p class="text-xs text-slate-500">O sistema é calculado conforme a partida escolhida por você.</p>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="partida">Tipo de partida</label>
+        <select id="partida" class="field">
+          <option value="direta" selected>Partida Direta</option>
+          <option value="yd">Estrela-Triângulo</option>
+          <option value="soft">Soft-Starter</option>
+          <option value="inv">Inversor de Frequência</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="forn">Tipo de fornecimento (RJ)</label>
+        <select id="forn" class="field">
+          <option value="bt" selected>Rede pública BT – Light / Enel RJ (RECON-BT)</option>
+          <option value="mt">Subestação própria / Cabine primária (RECON-MT)</option>
+        </select>
+      </div>
+
+      <div class="sm:col-span-2 border-t border-edge pt-4 mt-1">
+        <h3 class="font-display text-xl text-amber">Instalação do circuito</h3>
+        <p class="text-xs text-slate-500">Usado no dimensionamento do cabo de força (NBR 5410).</p>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="dist">Distância do circuito (metros)</label>
+        <input id="dist" type="number" inputmode="decimal" min="0" step="any" placeholder="ex: 40" class="field">
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="metodo">Método de instalação</label>
+        <select id="metodo" class="field">
+          <option value="B1">B1 - Eletroduto embutido</option>
+          <option value="B2">B2 - Eletroduto aparente</option>
+          <option value="C">C - Bandeja perfurada</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="grup">Circuitos agrupados no mesmo eletroduto</label>
+        <select id="grup" class="field">
+          <option value="1">1 circuito</option>
+          <option value="2">2 circuitos</option>
+          <option value="3">3 circuitos</option>
+          <option value="4">4 ou mais circuitos</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm text-slate-400 mb-1" for="rede">Impedância da rede</label>
+        <select id="rede" class="field">
+          <option value="baixa">Baixa (rede forte, transformador próximo)</option>
+          <option value="media" selected>Média</option>
+          <option value="alta">Alta (rede fraca, queda de tensão na partida)</option>
+        </select>
+      </div>
+    </div>
+    <p id="erro" class="text-ember text-sm mt-3 hidden" role="alert"></p>
+    <button id="calc" class="mt-5 w-full sm:w-auto bg-amber hover:bg-ember text-ink font-display text-xl font-bold px-8 py-3 rounded-md transition-colors">Calcular</button>
+  </section>
+
+  <section id="res" class="hidden space-y-4 pop" aria-live="polite">
+    <div class="space-y-3">
+      <div id="kAlertYD" class="hidden border-2 border-red-500 bg-red-500/10 text-red-300 rounded-md p-3 text-sm font-semibold" role="alert"></div>
+      <div id="kAlertBT" class="hidden border-2 border-red-500 bg-red-500/10 text-red-300 rounded-md p-3 text-sm font-semibold" role="alert"></div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="bg-plate border border-edge rounded-lg p-4">
+        <p class="text-sm text-slate-400">Potência ativa</p>
+        <p class="font-display text-3xl text-white" id="rW"></p>
+        <p class="text-slate-400" id="rkW"></p>
+      </div>
+      <div class="bg-plate border border-edge rounded-lg p-4">
+        <p class="text-sm text-slate-400">Rendimento e cos φ usados</p>
+        <p class="font-display text-3xl text-white" id="rUso"></p>
+        <p class="text-slate-400" id="rOrigem"></p>
+      </div>
+      <div class="bg-plate border-l-4 border-amber rounded-lg p-4">
+        <p class="text-sm text-slate-400">Corrente nominal (In)</p>
+        <p class="font-display text-4xl text-amber" id="rIn"></p>
+      </div>
+      <div class="bg-plate border-l-4 border-ember rounded-lg p-4">
+        <p class="text-sm text-slate-400">Corrente de partida (Ip) na rede</p>
+        <p class="font-display text-4xl text-ember" id="rIp"></p>
+        <p class="text-slate-400 text-sm" id="rIpx"></p>
+      </div>
+    </div>
+
+    <div class="bg-plate border border-edge rounded-lg p-4">
+      <p class="text-sm text-slate-400">Ajuste do relé térmico / disjuntor-motor</p>
+      <p class="font-display text-3xl text-white" id="rFaixa"></p>
+      <p class="text-sm text-slate-400 mt-2">Ajuste fino recomendado (0,95 a 1,05 × In)</p>
+      <p class="font-display text-2xl text-amber" id="rRele"></p>
+      <p class="text-slate-400 text-sm mt-1">O ajuste fino deve ficar dentro da faixa do modelo comercial. Confira também a faixa de regulagem do dispositivo escolhido.</p>
+    </div>
+
+    <div class="bg-plate border border-edge rounded-lg p-4">
+      <p class="text-sm text-slate-400">Fechamento nos bornes</p>
+      <p class="font-display text-3xl text-white mb-1" id="rFecha"></p>
+      <div id="rAviso" class="hidden my-3 border-2 border-ember bg-ember/10 text-amber rounded-md p-3 text-sm font-semibold" role="alert"></div>
+      <p class="text-slate-300 mb-3" id="rFechaTxt"></p>
+      <div id="svg" class="bg-ink rounded-md p-2 overflow-x-auto"></div>
+    </div>
+
+    <div class="bg-plate border border-edge rounded-lg p-4">
+      <h3 class="font-display text-2xl text-amber mb-1">Comando e partida (contatores AC-3)</h3>
+      <p class="text-slate-300 text-sm mb-3" id="kCompTit"></p>
+      <div id="kComp" class="space-y-3"></div>
+      <p class="text-xs text-slate-500 mt-3">Correntes comerciais AC-3: 9, 12, 18, 25, 32, 38, 40, 50, 65, 80, 95, 115, 150, 185, 225, 265, 300 e 400 A. Confirme no catálogo do fabricante.</p>
+    </div>
+
+    <div class="bg-plate border border-edge rounded-lg p-4">
+      <h3 class="font-display text-2xl text-amber mb-1">Dimensionamento de cabo (NBR 5410)</h3>
+      <p class="text-slate-300 text-sm mb-3">Circuito de Força: da saída dos contatores até o motor.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-ink rounded-md p-3 border-l-4 border-amber">
+          <p class="text-sm text-slate-400">Bitola recomendada</p>
+          <p class="font-display text-3xl text-white" id="cBit"></p>
+        </div>
+        <div class="bg-ink rounded-md p-3">
+          <p class="text-sm text-slate-400">Cabo terra (PE)</p>
+          <p class="font-display text-3xl text-white" id="cPE"></p>
+        </div>
+        <div class="bg-ink rounded-md p-3">
+          <p class="text-sm text-slate-400">Queda de tensão</p>
+          <p class="font-display text-3xl text-white" id="cDV"></p>
+        </div>
+        <div class="bg-ink rounded-md p-3">
+          <p class="text-sm text-slate-400">Critério que definiu o cabo</p>
+          <p class="font-display text-2xl text-ember" id="cCrit"></p>
+        </div>
+      </div>
+      <div class="bg-ink rounded-md p-3 border-l-4 border-ember mt-3">
+        <p class="font-display text-xl text-white mb-1">Formação dos cabos (Circuito de Força)</p>
+        <div id="cForma"></div>
+      </div>
+      <p class="text-slate-300 text-sm mt-3" id="cDet"></p>
+      <p class="text-xs text-slate-500 mt-1">Tabela 36 (cobre, PVC 70°C, 30°C ambiente; 3 condutores carregados em trifásicos e 2 condutores carregados em monofásicos/bifásicos). FCA: 1 = 1,00 · 2 = 0,80 · 3 = 0,70 · 4+ = 0,65 em eletroduto; em bandeja perfurada 1,00 · 0,88 · 0,82 · 0,77. Queda de tensão com ρ = 0,0214 Ω·mm²/m, limite de 4%. Seção mínima de 2,5 mm² para circuitos de força (Tabela 47): nunca é recomendado 1,5 mm² para fase ou terra.</p>
+      <p class="text-xs text-slate-400 mt-2"><span class="text-amber font-semibold">Circuito de Comando:</span> botoeiras, sinaleiros e bobinas A1/A2 dos contatores devem ser dimensionados separadamente, com seção mínima de 1,5 mm² conforme a Tabela 47 da NBR 5410.</p>
+    </div>
+
+    <div class="bg-plate border border-edge rounded-lg p-4">
+      <h3 class="font-display text-2xl text-amber mb-3">Concessionária e partida</h3>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div class="bg-ink rounded-md p-3 border-l-4 border-amber">
+          <p class="text-sm text-slate-400">Banco de capacitores (FP alvo 0,92)</p>
+          <p class="font-display text-3xl text-white" id="kQc"></p>
+          <p class="text-slate-400 text-sm" id="kQcTxt"></p>
+        </div>
+        <div class="bg-ink rounded-md p-3 border-l-4 border-ember">
+          <p class="text-sm text-slate-400">Partida escolhida</p>
+          <p class="font-display text-2xl text-white" id="kPart"></p>
+          <p class="text-slate-400 text-sm" id="kPartTxt"></p>
+        </div>
+      </div>
+      <div id="kAvisoCap" class="hidden mt-3 border-2 border-ember bg-ember/10 text-amber rounded-md p-3 text-sm font-semibold" role="alert"></div>
+      <p class="text-xs text-slate-400 mt-3" id="kForn"></p>
+      <p class="text-xs text-slate-500 mt-1">Capacitores calculados sobre a potência em kW do motor, para evitar multa por energia reativa excedente. Confirme com a concessionária local.</p>
+    </div>
+
+    <p class="text-xs text-slate-500">Valores estimados. A placa de identificação do motor sempre prevalece sobre qualquer cálculo.</p>
+
+    <div class="flex flex-col sm:flex-row gap-3">
+      <button id="zap" type="button" class="w-full sm:w-auto bg-green-600 hover:bg-green-500 text-white font-display text-xl font-bold px-8 py-3 rounded-md transition-colors">Enviar no WhatsApp</button>
+      <button id="limpar" type="button" class="w-full sm:w-auto bg-plate hover:bg-edge border border-edge text-slate-200 font-display text-xl font-bold px-8 py-3 rounded-md transition-colors">Limpar</button>
+    </div>
+    <p id="zapMsg" class="text-sm text-slate-400 hidden" role="status"></p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 2) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fnum = n => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+// Tabela interna de estimativa: limite superior da faixa (kW) -> [rendimento, cos φ]
+const TABELA = [
+  [0.75, 0.78, 0.75], [2.2, 0.82, 0.78], [5.5, 0.86, 0.82],
+  [11, 0.88, 0.84], [30, 0.90, 0.85], [Infinity, 0.91, 0.86]
+];
+const estimar = kW => TABELA.find(f => kW <= f[0]).slice(1);
+
+// NBR 5410 – Tabela 36: cobre, PVC 70°C, 30°C ambiente (A)
+const BITOLAS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120];
+// 3 condutores carregados (trifásico)
+const AMPAC = {
+  B1: [15.5, 21, 28, 36, 50, 68, 89, 110, 134, 171, 207, 239],
+  B2: [15, 20, 27, 34, 46, 62, 80, 99, 118, 149, 179, 206],
+  C:  [17.5, 24, 32, 41, 57, 76, 96, 119, 144, 184, 223, 259]
+};
+// 2 condutores carregados (monofásico F+N e bifásico 2F)
+const AMPAC2 = {
+  B1: [17.5, 24, 32, 41, 57, 76, 101, 125, 151, 192, 232, 269],
+  B2: [16.5, 23, 30, 38, 52, 69, 90, 111, 133, 168, 201, 232],
+  C:  [19.5, 27, 36, 46, 63, 85, 112, 138, 168, 213, 258, 299]
+};
+// NBR 5410 – Tabela 47: seção mínima de 2,5 mm² (cobre) para circuitos de força
+const SECAO_MIN = 2.5;
+const IDX_MIN = BITOLAS.indexOf(SECAO_MIN);
+// Fator de correção de agrupamento (1, 2, 3, 4 ou mais circuitos)
+const FCA = {
+  B1: { 1: 1, 2: 0.80, 3: 0.70, 4: 0.65 },
+  B2: { 1: 1, 2: 0.80, 3: 0.70, 4: 0.65 },
+  C:  { 1: 1, 2: 0.88, 3: 0.82, 4: 0.77 }
+};
+const NOME_METODO = { B1: 'B1 (eletroduto embutido)', B2: 'B2 (eletroduto aparente)', C: 'C (bandeja perfurada)' };
+const RHO = 0.0214, DV_MAX = 4;
+// Condutor de proteção (PE) – NBR 5410, Tabela 58 (nunca abaixo da seção mínima de força)
+const PE = { 1.5: 2.5, 2.5: 2.5, 4: 4, 6: 6, 10: 10, 16: 16, 25: 16, 35: 16, 50: 25, 70: 35, 95: 50, 120: 70 };
+
+// Faixas comerciais de disjuntor-motor / relé térmico (A)
+const FAIXAS = [[0.16,0.25],[0.25,0.4],[0.4,0.63],[0.63,1],[1,1.6],[1.6,2.5],[2.5,4],[4,6.3],[6.3,10],[10,16],[16,20],[20,25],[25,32],[32,40],[40,50],[50,65],[65,80],[80,100]];
+// Correntes nominais comerciais de contatores, categoria AC-3 (A)
+const AC3 = [9, 12, 18, 25, 32, 38, 40, 50, 65, 80, 95, 115, 150, 185, 225, 265, 300, 400];
+
+const NOME_PARTIDA = { direta: 'Partida Direta', yd: 'Estrela-Triângulo', soft: 'Soft-Starter', inv: 'Inversor de Frequência' };
+const NOME_FORN = { bt: 'Rede pública BT – Light / Enel RJ (RECON-BT)', mt: 'Subestação própria / Cabine primária (RECON-MT)' };
+const AVISO_CAP = 'Nunca instale capacitores na saída de inversores de frequência ou soft-starters: há risco de danificar o equipamento.';
+
+// Escolhe a faixa que contém a corrente; prefere a que também acomoda 0,95 a 1,05 × corrente.
+// Se mais de uma servir, fica com a que deixa a corrente mais centralizada na faixa.
+function faixaComercial(I) {
+  if (I > 100) return { texto: 'Acima de 100 A (usar TC + relé eletrônico)', faixa: null };
+  const cont = FAIXAS.filter(([a, b]) => I >= a && I <= b);
+  if (!cont.length) return { texto: 'Abaixo de 0,16 A (consultar fabricante)', faixa: null };
+  const centro = ([a, b]) => Math.abs(Math.log(I) - Math.log(Math.sqrt(a * b)));
+  const ok = cont.filter(([a, b]) => a <= 0.95 * I && b >= 1.05 * I);
+  const lista = ok.length ? ok : cont;
+  const f = lista.reduce((m, c) => centro(c) < centro(m) ? c : m);
+  return { texto: fnum(f[0]) + ' a ' + fnum(f[1]) + ' A', faixa: f, acomoda: ok.length > 0 };
+}
+
+// Primeiro contator AC-3 comercial com corrente nominal >= mínimo exigido
+function contator(min) {
+  const v = AC3.find(c => c >= min - 1e-9);
+  return v ? fnum(v) + ' A (AC-3)' : 'Acima de 400 A (consultar fabricante)';
+}
+
+const num = el => parseFloat(String(el.value).replace(',', '.'));
+
+$('placa').addEventListener('change', () => {
+  const on = $('placa').value === 'dados';
+  $('rend').disabled = !on; $('fp').disabled = !on;
+});
+
+function erro(msg) { const e = $('erro'); e.textContent = msg; e.classList.toggle('hidden', !msg); }
+
+// Disposição dos bornes na régua (linhas de cima para baixo; cada coluna é uma fase)
+const REGUA = {
+  6:  [[6, 4, 5], [1, 2, 3]],
+  9:  [[4, 5, 6], [7, 8, 9], [1, 2, 3]],
+  12: [[10, 11, 12], [4, 5, 6], [7, 8, 9], [1, 2, 3]],
+  m6: [[1, 2], [3, 4], [5, 6]]   // monofásico de 6 pontas
+};
+
+const tg = (l1, l2, l3) => {
+  const o = {};
+  l1.forEach(n => o[n] = 'L1'); l2.forEach(n => o[n] = 'L2'); l3.forEach(n => o[n] = 'L3');
+  return o;
+};
+
+const OBS_ROT = 'Para inverter o sentido de rotação, inverta os terminais da bobina auxiliar (5 e 6); a bobina principal não muda. Confira o esquema da placa do motor.';
+
+// Fechamento nos bornes conforme número de pontas, tensão da rede e tipo (mono/trifásico).
+// delta = true quando o motor trifásico fecha em Triângulo na tensão da rede (permite partida Estrela-Triângulo).
+function fechamento(pontas, V, mono) {
+  if (mono) {
+    if (pontas === 6 && V === 127) return {
+      nome: 'Paralelo', delta: false, regua: 'm6', jump: [[1, 3], [2, 4]], tags: { 1: 'F', 2: 'N' },
+      txt: 'Bobinas principais em paralelo: una 1 com 3 e 2 com 4. Fase em 1/3 e Neutro em 2/4. Terminais 5 e 6: bobina auxiliar (capacitor), conforme a placa. ' + OBS_ROT,
+      leg: ['Pontes: 1–3 e 2–4', 'Fase em 1/3, Neutro', 'em 2/4. Aux.: 5–6']
+    };
+    if (pontas === 6) return {
+      nome: 'Série', delta: false, regua: 'm6', jump: [[2, 3]], tags: { 1: 'F', 4: 'F2' },
+      txt: 'Bobinas principais em série: una 2 com 3. Fase em 1 e segunda fase (ou neutro) em 4. Terminais 5 e 6: bobina auxiliar (capacitor), conforme a placa. ' + OBS_ROT,
+      leg: ['Ponte: 2–3 (série)', 'Fase em 1, 2ª fase', '(ou N) em 4. Aux.: 5–6']
+    };
+    if (pontas === 4) return {
+      nome: 'Tensão única (4 pontas)', delta: false, semDiagrama: true, jump: [], tags: {}, leg: [],
+      txt: 'Motor monofásico de 4 pontas tem tensão única (127V ou 220V, conforme a placa) e não religa entre as duas tensões. Ligue pelo esquema da placa. Para inverter o sentido de rotação, inverta os terminais da bobina auxiliar (a que tem capacitor); a bobina principal não muda.'
+    };
+    return {
+      nome: 'Sem fechamento direto', titulo: 'Número de pontas incompatível', invalido: true, delta: false, jump: [], tags: {}, leg: [],
+      aviso: 'INCOMPATÍVEL: motores monofásicos têm 4 ou 6 pontas. Selecione 4 ou 6 pontas para tensão monofásica/bifásica.',
+      txt: 'Nenhum esquema de ligação é exibido para esta combinação.'
+    };
+  }
+  if (pontas === 4) return {
+    nome: 'Sem fechamento direto', titulo: 'Número de pontas incompatível', invalido: true, delta: false, jump: [], tags: {}, leg: [],
+    aviso: 'INCOMPATÍVEL: motor de 4 pontas é monofásico. Para tensão trifásica selecione 6, 9 ou 12 pontas.',
+    txt: 'Nenhum esquema de ligação é exibido para esta combinação.'
+  };
+  if (pontas === 6) {
+    if (V === 380) return {
+      nome: 'Estrela (Y)', delta: false, regua: 6, jump: [[6, 4, 5]], tags: tg([1], [2], [3]),
+      txt: 'Una os terminais 4, 5 e 6 entre si. Os terminais 1, 2 e 3 recebem L1, L2 e L3.',
+      leg: ['Ponte única: 4–5–6', 'L1 em 1, L2 em 2,', 'L3 em 3']
+    };
+    const f = {
+      nome: 'Triângulo (Δ)', delta: true, regua: 6, jump: [[1, 6], [2, 4], [3, 5]], tags: tg([1], [2], [3]),
+      txt: 'Una os terminais 1 com 6, 2 com 4 e 3 com 5. Cada fase recebe L1, L2 e L3.',
+      leg: ['Pontes: 1–6, 2–4, 3–5', 'L1 em 1/6, L2 em 2/4,', 'L3 em 3/5']
+    };
+    if (V === 440) f.aviso = 'ATENÇÃO: 440V em motor de 6 pontas só é válido se o motor for bobinado para 440/760V. Motores comuns 220/380V queimam nesta tensão. Confira a placa antes de ligar.';
+    return f;
+  }
+  if (pontas === 9) {
+    if (V === 220) return {
+      nome: 'Dupla Estrela (YY)', delta: false, regua: 9, jump: [[4, 5, 6]], tags: tg([1, 7], [2, 8], [3, 9]),
+      txt: 'Una os terminais 4, 5 e 6 entre si. L1 vai em 1 e 7, L2 em 2 e 8, L3 em 3 e 9.',
+      leg: ['Ponte única: 4–5–6', 'L1 em 1–7, L2 em 2–8,', 'L3 em 3–9']
+    };
+    if (V === 440) return {
+      nome: 'Estrela Série (Y)', delta: false, regua: 9, jump: [[4, 7], [5, 8], [6, 9]], tags: tg([1], [2], [3]),
+      txt: 'Una 4 com 7, 5 com 8 e 6 com 9. Os terminais 1, 2 e 3 recebem L1, L2 e L3.',
+      leg: ['Pontes: 4–7, 5–8, 6–9', 'L1 em 1, L2 em 2,', 'L3 em 3']
+    };
+    return {
+      nome: 'Sem fechamento direto', invalido: true, delta: false, jump: [], tags: {}, leg: [],
+      aviso: 'INCOMPATÍVEL: motores de 9 pontas padrão são 220/440V e não possuem fechamento direto para 380V. Para usar em 380V é preciso inversor de frequência ou transformador.',
+      txt: 'Nenhum esquema de ligação é exibido, pois o motor não tem fechamento direto nesta tensão.'
+    };
+  }
+  // 12 pontas
+  if (V === 220) return {
+    nome: 'Duplo Triângulo (ΔΔ)', delta: true, regua: 12, jump: [], tags: tg([1, 6, 7, 12], [2, 4, 8, 10], [3, 5, 9, 11]),
+    txt: 'L1 vai em 1, 6, 7 e 12; L2 em 2, 4, 8 e 10; L3 em 3, 5, 9 e 11.',
+    leg: ['L1 em 1–6–7–12', 'L2 em 2–4–8–10', 'L3 em 3–5–9–11']
+  };
+  if (V === 380) return {
+    nome: 'Dupla Estrela (YY)', delta: false, regua: 12, jump: [[4, 5, 6], [10, 11, 12], [5, 11]], tags: tg([1, 7], [2, 8], [3, 9]),
+    txt: 'Una 4, 5 e 6 entre si, una 10, 11 e 12 entre si e junte os dois grupos. L1 vai em 1 e 7, L2 em 2 e 8, L3 em 3 e 9.',
+    leg: ['Pontes 4–5–6 e 10–11–12', 'unidas entre si', 'L1 em 1–7, L2 em 2–8,', 'L3 em 3–9']
+  };
+  return {
+    nome: 'Triângulo Série (Δ)', delta: true, regua: 12, jump: [[4, 7], [5, 8], [6, 9]], tags: tg([1, 12], [2, 10], [3, 11]),
+    txt: 'Una 4 com 7, 5 com 8 e 6 com 9. L1 vai em 1 e 12, L2 em 2 e 10, L3 em 3 e 11.',
+    leg: ['Pontes: 4–7, 5–8, 6–9', 'L1 em 1–12, L2 em 2–10,', 'L3 em 3–11']
+  };
+}
+
+// Desenha a régua de bornes com pontes e identificação das fases (L1, L2, L3 / F, N)
+function bornes(f) {
+  if (f.invalido || f.semDiagrama) return '';
+  const rows = REGUA[f.regua], x0 = 50, dx = 70, y0 = 36, dy = f.regua === 6 ? 80 : 60;
+  const pos = {};
+  rows.forEach((r, ri) => r.forEach((n, ci) => pos[n] = { x: x0 + ci * dx, y: y0 + ri * dy }));
+  const h = y0 + (rows.length - 1) * dy + 40;
+  let s = `<svg viewBox="0 0 440 ${h}" class="w-full max-w-md mx-auto" role="img" aria-label="Esquema de ligação ${f.nome}">`;
+  f.jump.forEach(ch => {
+    s += `<polyline points="${ch.map(n => pos[n].x + ',' + pos[n].y).join(' ')}" fill="none" stroke="#ff6a1a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  });
+  Object.keys(pos).forEach(k => {
+    const n = +k, { x, y } = pos[n];
+    s += `<rect x="${x-16}" y="${y-16}" width="32" height="32" rx="4" fill="#212d39" stroke="#ffb020" stroke-width="2"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${n}</text>`;
+    if (f.tags[n]) s += `<rect x="${x+20}" y="${y-9}" width="28" height="18" rx="4" fill="#ffb020"/><text x="${x+34}" y="${y+4.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f141a">${f.tags[n]}</text>`;
+  });
+  const ly = h / 2 - (f.leg.length * 20) / 2 + 14;
+  f.leg.forEach((t, i) => s += `<text x="268" y="${ly + i * 20}" font-size="13" fill="#cbd5e1">${t}</text>`);
+  return s + '</svg>';
+}
+
+// Dimensionamento do cabo: ampacidade (I/FCA), seção mínima de força (2,5 mm²)
+// e, se preciso, sobe a bitola pela queda de tensão.
+// Trifásico: 3 condutores carregados, ΔV = √3·ρ·L·I/S. Mono/bifásico: 2 condutores carregados, ΔV = 2·ρ·L·I/S.
+function dimensionarCabo(I, V, L, metodo, grup, mono) {
+  const fca = FCA[metodo][grup];
+  const Icorr = I / fca;
+  const tab = (mono ? AMPAC2 : AMPAC)[metodo];
+  const kv = mono ? 2 : Math.sqrt(3);
+  const idxAmp = tab.findIndex(iz => iz >= Icorr);
+  if (idxAmp < 0) return null;
+  const dv = i => (kv * RHO * L * I / BITOLAS[i]) / V * 100;
+  const idxBase = Math.max(idxAmp, IDX_MIN);   // Tabela 47: nunca abaixo de 2,5 mm²
+  let idx = idxBase;
+  while (idx < BITOLAS.length - 1 && dv(idx) > DV_MAX) idx++;
+  const minAplicada = idxBase > idxAmp;
+  return {
+    fca, Icorr, idx, idxAmp, bitola: BITOLAS[idx], iz: tab[idx], dv: dv(idx),
+    criterio: idx > idxBase ? 'Queda de Tensão' : (minAplicada ? 'Seção mínima (Tabela 47)' : 'Ampacidade'),
+    minAplicada, dvBase: dv(idxBase), bitolaBase: BITOLAS[idxBase],
+    bitolaAmp: BITOLAS[idxAmp], dvAmp: dv(idxAmp), excede: dv(idx) > DV_MAX
+  };
+}
+
+// Corrente de partida efetiva na rede conforme a partida escolhida
+function partidaIp(tipo, In, ratio) {
+  if (tipo === 'yd') return { ip: 0.33 * In * ratio, formula: '0,33 × In × ' + fmt(ratio, 1).replace(',0', '') + ' (≈ 33% do Ip direto)' };
+  if (tipo === 'soft') return { ip: 3.0 * In, formula: '≈ 3,0 × In (limitada por rampa)' };
+  if (tipo === 'inv') return { ip: 1.2 * In, formula: '≈ 1,2 × In' };
+  return { ip: In * ratio, formula: 'In × ' + fmt(ratio, 1).replace(',0', '') };
+}
+
+// Componentes comerciais conforme a partida escolhida. Retorna seções [{titulo, itens:[[rótulo, valor, detalhe?]]}]
+function componentes(tipo, In) {
+  if (tipo === 'direta') return [{
+    titulo: 'Partida Direta',
+    itens: [['Contator principal K1', contator(In), 'AC-3 ≥ In (' + fmt(In) + ' A)']]
+  }];
+  if (tipo === 'yd') {
+    const iD = 0.58 * In, iY = 0.33 * In, rd = faixaComercial(iD);
+    return [{
+      titulo: 'Estrela-Triângulo',
+      itens: [
+        ['Contator K1 (linha)', contator(iD), 'AC-3 ≥ 0,58 × In (' + fmt(iD) + ' A)'],
+        ['Contator K2 (triângulo)', contator(iD), 'AC-3 ≥ 0,58 × In (' + fmt(iD) + ' A)'],
+        ['Contator K3 (estrela)', contator(iY), 'AC-3 ≥ 0,33 × In (' + fmt(iY) + ' A)'],
+        ['Relé térmico (ramo triângulo)', 'Ajustar em ' + fmt(iD) + ' A', '0,58 × In · modelo comercial: ' + rd.texto]
+      ]
+    }];
+  }
+  const nome = tipo === 'soft' ? 'Soft-Starter' : 'Inversor de Frequência';
+  return [{
+    titulo: nome,
+    itens: [
+      [nome, 'Corrente nominal ≥ ' + fmt(In) + ' A', 'Corrente nominal mínima igual ou maior que In'],
+      ['Contator geral / isolação', contator(In), 'AC-3 ≥ In (' + fmt(In) + ' A)']
+    ]
+  }];
+}
+
+// Formação exata dos cabos do Circuito de Força (da saída dos contatores até o motor)
+function formacaoCabos(cabo, cabo2, mono, V, partida, pe) {
+  const b = c => fmt(c.bitola, c.bitola % 1 ? 1 : 0) + ' mm²';
+  const P = pe + ' (Terra PE)';
+  if (mono) {
+    if (V === 127) return { itens: [['Circuito de Força', '1× ' + b(cabo) + ' (Fase) + 1× ' + b(cabo) + ' (Neutro) + ' + P]] };
+    return {
+      itens: [['Circuito de Força', '2× ' + b(cabo) + ' (Fases) + ' + P]],
+      nota: 'Se a ligação for Fase + Neutro: 1× ' + b(cabo) + ' (Fase) + 1× ' + b(cabo) + ' (Neutro) + ' + P + '.'
+    };
+  }
+  if (partida === 'yd' && cabo2) return {
+    itens: [
+      ['Alimentação do painel (100% In)', '3× ' + b(cabo) + ' (Fases)'],
+      ['Saída K1/K2/K3 até o motor (0,58 × In, mín. 2,5 mm²)', '6× ' + b(cabo2) + ' (Fases) + ' + P]
+    ],
+    nota: 'Trecho do motor: 0,58 × In = ' + fmt(cabo2.Icorr * cabo2.fca) + ' A, queda de tensão de ' + fmt(cabo2.dv) + ' % na mesma distância (estimativa conservadora).'
+  };
+  return { itens: [['Circuito de Força', '3× ' + b(cabo) + ' (Fases) + ' + P]] };
+}
+
+function htmlLinhas(itens) {
+  return itens.map(([r, v, d]) =>
+    '<div class="py-2 border-t border-edge"><div class="flex flex-wrap justify-between gap-x-3"><span class="text-slate-400 text-sm">' + r + '</span><span class="text-white font-semibold">' + v + '</span></div>' +
+    (d ? '<p class="text-xs text-slate-500">' + d + '</p>' : '') + '</div>').join('');
+}
+
+function htmlComponentes(secoes) {
+  return secoes.map(s =>
+    '<div class="bg-ink rounded-md p-3 border-l-4 border-amber"><p class="font-display text-xl text-white mb-1">' + s.titulo + '</p>' + htmlLinhas(s.itens) + '</div>').join('');
+}
+
+function setAlerta(id, msg) {
+  const el = $(id);
+  el.textContent = msg || '';
+  el.classList.toggle('hidden', !msg);
+}
+
+let resumoAtual = '';
+
+$('calc').addEventListener('click', () => {
+  const vSel = $('v').value, mono = /M$/.test(vSel), V = parseInt(vSel, 10);
+  const p = num($('pot')), ratio = num($('ipin'));
+  const pontas = parseInt($('pontas').value, 10);
+  const partida = $('partida').value, forn = $('forn').value;
+  if (!(p > 0)) return erro('Informe a potência do motor com um valor maior que zero.');
+  if (!(ratio >= 1)) return erro('A relação Ip/In deve ser 1 ou maior.');
+  const L = num($('dist'));
+  if (!(L > 0)) return erro('Informe a distância do circuito em metros, com um valor maior que zero.');
+
+  const W = p * ($('un').value === 'cv' ? 735.5 : 745.7), kW = W / 1000;
+  let eta, cos, origem;
+  if ($('placa').value === 'dados') {
+    const e = num($('rend')) / 100, c = num($('fp'));
+    const [e0, c0] = estimar(kW);
+    eta = e > 0 && e <= 1 ? e : e0;
+    cos = c > 0 && c <= 1 ? c : c0;
+    origem = (e > 0 && c > 0) ? 'Dados da placa' : 'Placa parcial: faltantes estimados';
+  } else {
+    [eta, cos] = estimar(kW); origem = 'Estimado pela tabela interna';
+  }
+
+  // Corrente nominal: monofásico/bifásico sem √3
+  const In = mono ? W / (V * eta * cos) : W / (Math.sqrt(3) * V * eta * cos);
+  const ipInfo = partidaIp(partida, In, ratio);
+  const Ip = ipInfo.ip;
+
+  const metodo = $('metodo').value, grup = parseInt($('grup').value, 10);
+  const cabo = dimensionarCabo(In, V, L, metodo, grup, mono);
+  if (!cabo) return erro('A corrente corrigida (' + fmt(In / FCA[metodo][grup]) + ' A) excede a capacidade do cabo de 120 mm² neste método. Use cabos em paralelo ou outro método de instalação.');
+  const cabo2 = (partida === 'yd' && !mono) ? dimensionarCabo(0.58 * In, V, L, metodo, grup, false) : null;
+  erro('');
+
+  $('rW').textContent = fmt(W, 0) + ' W';
+  $('rkW').textContent = fmt(kW, 3) + ' kW';
+  $('rUso').textContent = fmt(eta * 100, 0) + '% · ' + fmt(cos, 2);
+  $('rOrigem').textContent = origem;
+  $('rIn').textContent = fmt(In) + ' A';
+  $('rIp').textContent = fmt(Ip) + ' A';
+  $('rIpx').textContent = NOME_PARTIDA[partida] + ': ' + ipInfo.formula;
+
+  // Proteção: faixa comercial do disjuntor-motor / relé térmico + ajuste fino
+  const faixa = faixaComercial(In);
+  const ajuste = fmt(In * 0.95) + ' a ' + fmt(In * 1.05) + ' A';
+  $('rFaixa').textContent = faixa.faixa ? 'Modelo comercial: ' + faixa.texto : faixa.texto;
+  $('rRele').textContent = ajuste;
+
+  // Fechamento nos bornes (pontas × tensão)
+  const fech = fechamento(pontas, V, mono);
+  const tituloFech = fech.invalido ? (fech.titulo || 'Sem fechamento direto em ' + V + 'V') : fech.nome + ' em ' + V + 'V';
+  $('rFecha').textContent = tituloFech;
+  $('rFechaTxt').textContent = fech.txt;
+  $('rAviso').textContent = fech.aviso || '';
+  $('rAviso').classList.toggle('hidden', !fech.aviso);
+  $('svg').innerHTML = bornes(fech);
+  $('svg').classList.toggle('hidden', !!(fech.invalido || fech.semDiagrama));
+
+  // Módulo: cabo de força (NBR 5410)
+  $('cBit').textContent = fmt(cabo.bitola, cabo.bitola % 1 ? 1 : 0) + ' mm²';
+  $('cPE').textContent = fmt(PE[cabo.bitola], PE[cabo.bitola] % 1 ? 1 : 0) + ' mm²';
+  $('cDV').textContent = fmt(cabo.dv) + ' %';
+  $('cDV').className = 'font-display text-3xl ' + (cabo.excede ? 'text-ember' : 'text-white');
+  $('cCrit').textContent = cabo.criterio;
+  let det = 'In ' + fmt(In) + ' A ÷ FCA ' + fmt(cabo.fca) + ' = ' + fmt(cabo.Icorr) + ' A corrigidos · método ' + NOME_METODO[metodo] + ' · ' + fmt(L, 0) + ' m.';
+  if (cabo.criterio === 'Queda de Tensão') {
+    det += ' A queda de tensão com ' + fmt(cabo.bitolaBase, cabo.bitolaBase % 1 ? 1 : 0) + ' mm² seria ' + fmt(cabo.dvBase) + ' % (acima de ' + DV_MAX + ' %); a bitola foi aumentada.';
+    if (cabo.minAplicada) det += ' A ampacidade pedia apenas ' + fmt(cabo.bitolaAmp, 1).replace(',0', '') + ' mm², mas a seção mínima de força é 2,5 mm².';
+  } else if (cabo.minAplicada) {
+    det += ' A ampacidade pedia apenas ' + fmt(cabo.bitolaAmp, 1).replace(',0', '') + ' mm², mas a Tabela 47 exige no mínimo 2,5 mm² em circuitos de força. Queda de tensão recalculada com 2,5 mm²: ' + fmt(cabo.dv) + ' %.';
+  } else {
+    det += ' Capacidade de condução de ' + fmt(cabo.iz, 1).replace(',0', '') + ' A.';
+  }
+  if (cabo.excede) det += ' Atenção: mesmo com 120 mm² a queda passa de ' + DV_MAX + ' %. Reduza a distância ou use cabos em paralelo.';
+  $('cDet').textContent = det;
+
+  const peTxt = fmt(PE[cabo.bitola], PE[cabo.bitola] % 1 ? 1 : 0) + ' mm²';
+  const forma = formacaoCabos(cabo, cabo2, mono, V, partida, peTxt);
+  $('cForma').innerHTML = htmlLinhas(forma.itens) + (forma.nota ? '<p class="text-xs text-slate-500 border-t border-edge pt-2">' + forma.nota + '</p>' : '');
+
+  // Partida escolhida: validações de compatibilidade e limite da concessionária
+  const cv = Math.round(W / 735.5 * 1e6) / 1e6;
+  const alertas = [];
+  if (partida === 'yd' && (mono || !fech.delta)) {
+    const motivo = mono
+      ? 'motor monofásico'
+      : (fech.invalido ? 'este motor não tem fechamento direto em ' + V + 'V' : 'o fechamento em ' + fech.nome + ' a ' + V + 'V');
+    const a = 'ALERTA: ' + motivo + ' não permite partida Estrela-Triângulo. Essa partida exige motor trifásico que feche em Triângulo na tensão da rede (ex.: 6 pontas em 220V; 12 pontas em 220V ou 440V). Escolha Soft-Starter ou Inversor de Frequência.';
+    alertas.push(a); setAlerta('kAlertYD', a);
+  } else setAlerta('kAlertYD', '');
+  const limiteBT = mono ? (V === 127 ? 2 : 5) : (V === 220 ? 5 : null);
+  if (partida === 'direta' && forn === 'bt' && limiteBT !== null && cv > limiteBT) {
+    const a = 'ALERTA RECON-BT: Partida Direta de ' + fmt(cv, 1) + ' cv ultrapassa o limite da rede pública da Light/Enel RJ (até 2 cv em 127V e até 5 cv em 220V). Use Estrela-Triângulo, Soft-Starter ou Inversor de Frequência, ou consulte a concessionária (subestação própria / RECON-MT).';
+    alertas.push(a); setAlerta('kAlertBT', a);
+  } else setAlerta('kAlertBT', '');
+
+  $('kPart').textContent = NOME_PARTIDA[partida];
+  $('kPartTxt').textContent = 'Ip na rede: ' + ipInfo.formula + ' = ' + fmt(Ip) + ' A (' + fmt(cv, 1) + ' cv).'
+    + (partida === 'direta' && $('rede').value === 'alta' ? ' Rede de alta impedância: verifique a queda de tensão na partida.' : '');
+  $('kForn').textContent = 'Fornecimento: ' + NOME_FORN[forn] + (forn === 'mt' ? ' (sem a trava de 2 cv / 5 cv da partida direta).' : '.');
+
+  // Banco de capacitores (fórmula Qc = P_kW × (tg φ1 − tg φ2))
+  const alvo = 0.92;
+  const qc = kW * (Math.tan(Math.acos(cos)) - Math.tan(Math.acos(alvo)));
+  let qcTxt, qcRes;
+  if (partida === 'inv') {
+    qcRes = '0 kVAr';
+    qcTxt = 'Inversor de Frequência: o FP na entrada já fica acima de 0,95, então não é necessário banco de capacitores.';
+  } else if (qc > 0.005) {
+    qcRes = fmt(qc) + ' kVAr';
+    qcTxt = 'Eleva o cos φ de ' + fmt(cos, 2) + ' para 0,92 (motor de ' + fmt(kW, 2) + ' kW).';
+  } else {
+    qcRes = '0 kVAr';
+    qcTxt = 'O cos φ de ' + fmt(cos, 2) + ' já é igual ou maior que 0,92. Não é necessário banco de capacitores.';
+  }
+  $('kQc').textContent = qcRes;
+  $('kQcTxt').textContent = qcTxt;
+  const avisoCap = (partida === 'soft' || partida === 'inv') ? AVISO_CAP : '';
+  $('kAvisoCap').textContent = avisoCap;
+  $('kAvisoCap').classList.toggle('hidden', !avisoCap);
+
+  // Comando e partida: contatores AC-3 e demais componentes comerciais
+  const secoes = componentes(partida, In);
+  $('kCompTit').textContent = 'Partida escolhida: ' + NOME_PARTIDA[partida] + '.';
+  $('kComp').innerHTML = htmlComponentes(secoes);
+
+  // Resumo para compartilhar
+  const un = $('un').value === 'cv' ? 'cv' : 'HP';
+  const tensaoTxt = mono ? (V === 127 ? '127 V monofásico (F+N)' : '220 V bifásico / monofásico') : V + ' V trifásico';
+  const linhas = [
+    '*ACHEMEUMOTOR - Resumo do cálculo*',
+    '',
+    '*Dados do motor*',
+    'Potência: ' + fmt(p, 2).replace(/,00$/, '') + ' ' + un + ' (' + fmt(kW, 2) + ' kW)',
+    'Tensão: ' + tensaoTxt,
+    'Pontas: ' + pontas,
+    'Fechamento: ' + (fech.invalido ? tituloFech : (fech.semDiagrama ? fech.nome : fech.nome)),
+    'Corrente nominal (In): ' + fmt(In) + ' A',
+    'Tipo de partida: ' + NOME_PARTIDA[partida],
+    'Corrente de partida (Ip) na rede: ' + fmt(Ip) + ' A (' + ipInfo.formula + ')',
+    'Fornecimento: ' + NOME_FORN[forn]
+  ];
+  if (fech.aviso) linhas.push('Aviso: ' + fech.aviso);
+  alertas.forEach(a => linhas.push(a));
+  linhas.push('', '*Proteção e comando*',
+    'Disjuntor-motor / relé: ' + (faixa.faixa ? 'faixa comercial ' + faixa.texto : faixa.texto) + ' (ajuste fino ' + ajuste + ')');
+  secoes.forEach(s => {
+    linhas.push(s.titulo + ':');
+    s.itens.forEach(([r, v]) => linhas.push('- ' + r + ': ' + v));
+  });
+  linhas.push('Comando (botoeiras, sinaleiros e bobinas A1/A2): seção mínima de 1,5 mm² (Tabela 47).');
+  linhas.push('', '*Dimensionamento NBR 5410 (Circuito de Força: contatores até o motor)*');
+  forma.itens.forEach(([r, v]) => linhas.push('- ' + r + ': ' + v));
+  if (forma.nota && mono) linhas.push(forma.nota);
+  linhas.push('Queda de tensão: ' + fmt(cabo.dv) + ' % (critério: ' + cabo.criterio + ')');
+  linhas.push('', '*Concessionária*',
+    'Capacitor para cos φ 0,92: ' + (partida === 'inv' ? '0 kVAr (inversor mantém FP > 0,95)' : (qc > 0.005 ? fmt(qc) + ' kVAr' : '0 kVAr (não necessário)')));
+  if (avisoCap) linhas.push('Aviso: ' + avisoCap);
+  linhas.push('', 'Calculado via Achemeumotor');
+  resumoAtual = linhas.join('\n');
+
+  $('zapMsg').classList.add('hidden');
+  const r = $('res'); r.classList.remove('hidden');
+  r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+function copiar(texto) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(texto).then(() => true, () => false);
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = texto; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Promise.resolve(ok);
+  } catch (e) { return Promise.resolve(false); }
+}
+
+$('zap').addEventListener('click', () => {
+  if (!resumoAtual) return;
+  // Abre a aba na hora do clique (evita bloqueio de pop-up) e copia em paralelo
+  window.open('https://wa.me/?text=' + encodeURIComponent(resumoAtual), '_blank', 'noopener');
+  copiar(resumoAtual).then(ok => {
+    const m = $('zapMsg');
+    m.textContent = ok ? 'Resumo copiado para a área de transferência e aberto no WhatsApp.' : 'WhatsApp aberto. Não foi possível copiar o resumo automaticamente.';
+    m.classList.remove('hidden');
+  });
+});
+
+$('limpar').addEventListener('click', () => {
+  ['pot', 'rend', 'fp', 'dist'].forEach(id => $(id).value = '');
+  $('ipin').value = '6.5';
+  $('un').value = 'cv'; $('v').value = '220'; $('pontas').value = '6'; $('placa').value = 'apagada';
+  $('partida').value = 'direta'; $('forn').value = 'bt';
+  $('metodo').value = 'B1'; $('grup').value = '1'; $('rede').value = 'media';
+  $('rend').disabled = true; $('fp').disabled = true;
+  resumoAtual = '';
+  erro('');
+  $('zapMsg').classList.add('hidden');
+  ['rAviso', 'kAlertYD', 'kAlertBT', 'kAvisoCap'].forEach(id => $(id).classList.add('hidden'));
+  $('res').classList.add('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('pot').focus();
+});
+</script>
+</body>
+</html>
