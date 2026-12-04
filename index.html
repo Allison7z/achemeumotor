@@ -23,7 +23,8 @@ tailwind.config = { theme: { extend: {
 </head>
 <body class="font-sans text-slate-200 min-h-screen">
 <header class="border-b-4 border-amber bg-steel">
-  <div class="max-w-3xl mx-auto px-4 py-5 flex items-center gap-4">
+  <div class="max-w-3xl mx-auto px-4 py-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <div class="flex items-center gap-4 min-w-0 flex-1 basis-72">
     <svg width="64" height="52" viewBox="0 0 64 52" aria-hidden="true" class="shrink-0">
       <!-- Pés de fixação -->
       <path d="M16 40l-3 7h9l2-5M40 40l2 5h9l-3-7" fill="#00447c" stroke="#38bdf8" stroke-width="1"/>
@@ -54,6 +55,13 @@ tailwind.config = { theme: { extend: {
       <h1 class="font-display text-3xl font-bold leading-none text-white">Achemeumotor</h1>
       <p class="text-sm text-slate-300 mt-1">Corrente, fechamento, partida, cabos (NBR 5410) e limites da rede — 127V a 440V (mono, bi e trifásico)</p>
     </div>
+    </div>
+    <nav class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-300" aria-label="Navegação principal">
+      <a href="index.html" class="text-amber font-semibold" aria-current="page">Calculadora</a>
+      <a href="sobre.html" class="hover:text-amber">Sobre</a>
+      <a href="termos-e-aviso.html" class="hover:text-amber">Termos e Aviso</a>
+      <a href="politica-de-privacidade.html" class="hover:text-amber">Privacidade</a>
+    </nav>
   </div>
 </header>
 
@@ -773,5 +781,16 @@ $('limpar').addEventListener('click', () => {
   $('pot').focus();
 });
 </script>
+
+<footer class="border-t border-edge bg-steel mt-10">
+  <div class="max-w-3xl mx-auto px-4 py-5 text-center text-xs text-slate-400 space-y-2">
+    <nav class="flex flex-wrap justify-center gap-x-5 gap-y-1" aria-label="Links do rodapé">
+      <a href="sobre.html" class="hover:text-amber">Sobre o Projeto</a>
+      <a href="termos-e-aviso.html" class="hover:text-amber">Termos de Uso e Aviso Técnico</a>
+      <a href="politica-de-privacidade.html" class="hover:text-amber">Política de Privacidade</a>
+    </nav>
+    <p>Desenvolvido por Allison Jardelino • Achemeumotor</p>
+  </div>
+</footer>
 </body>
 </html>
