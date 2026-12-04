@@ -246,6 +246,7 @@ tailwind.config = { theme: { extend: {
           <p class="font-display text-2xl text-ember" id="cCrit"></p>
         </div>
       </div>
+      <div id="cDiag" class="hidden mt-3 bg-ink rounded-md p-3 border-l-4 border-ember"></div>
       <div class="bg-ink rounded-md p-3 border-l-4 border-ember mt-3">
         <p class="font-display text-xl text-white mb-1">Formação dos cabos (Circuito de Força)</p>
         <div id="cForma"></div>
@@ -476,7 +477,7 @@ function bornes(f) {
   return s + '</svg>';
 }
 
-// Dimensionamento do cabo: ampacidade (I/FCA), seção mínima de força (2,5 mm²)
+// Dimensionamento do cabo: capacidade de corrente do cabo (I/FCA), seção mínima de força (2,5 mm²)
 // e, se preciso, sobe a bitola pela queda de tensão.
 // Trifásico: 3 condutores carregados, ΔV = √3·ρ·L·I/S. Mono/bifásico: 2 condutores carregados, ΔV = 2·ρ·L·I/S.
 function dimensionarCabo(I, V, L, metodo, grup, mono) {
@@ -493,9 +494,10 @@ function dimensionarCabo(I, V, L, metodo, grup, mono) {
   const minAplicada = idxBase > idxAmp;
   return {
     fca, Icorr, idx, idxAmp, bitola: BITOLAS[idx], iz: tab[idx], dv: dv(idx),
-    criterio: idx > idxBase ? 'Queda de Tensão' : (minAplicada ? 'Seção mínima (Tabela 47)' : 'Ampacidade'),
+    criterio: idx > idxBase ? 'Queda de Tensão' : (minAplicada ? 'Seção mínima (NBR 5410 — Tabela 47)' : 'Capacidade de corrente do cabo'),
     minAplicada, dvBase: dv(idxBase), bitolaBase: BITOLAS[idxBase],
-    bitolaAmp: BITOLAS[idxAmp], dvAmp: dv(idxAmp), excede: dv(idx) > DV_MAX
+    bitolaAmp: BITOLAS[idxAmp], dvAmp: dv(idxAmp), excede: dv(idx) > DV_MAX,
+    bitolaAnt: idx > idxBase ? BITOLAS[idx - 1] : null, dvAnt: idx > idxBase ? dv(idx - 1) : null
   };
 }
 
@@ -641,14 +643,31 @@ $('calc').addEventListener('click', () => {
   let det = 'In ' + fmt(In) + ' A ÷ FCA ' + fmt(cabo.fca) + ' = ' + fmt(cabo.Icorr) + ' A corrigidos · método ' + NOME_METODO[metodo] + ' · ' + fmt(L, 0) + ' m.';
   if (cabo.criterio === 'Queda de Tensão') {
     det += ' A queda de tensão com ' + fmt(cabo.bitolaBase, cabo.bitolaBase % 1 ? 1 : 0) + ' mm² seria ' + fmt(cabo.dvBase) + ' % (acima de ' + DV_MAX + ' %); a bitola foi aumentada.';
-    if (cabo.minAplicada) det += ' A ampacidade pedia apenas ' + fmt(cabo.bitolaAmp, 1).replace(',0', '') + ' mm², mas a seção mínima de força é 2,5 mm².';
+    if (cabo.minAplicada) det += ' A capacidade de condução de corrente do cabo pedia apenas ' + fmt(cabo.bitolaAmp, 1).replace(',0', '') + ' mm², mas a seção mínima de força é 2,5 mm².';
   } else if (cabo.minAplicada) {
-    det += ' A ampacidade pedia apenas ' + fmt(cabo.bitolaAmp, 1).replace(',0', '') + ' mm², mas a Tabela 47 exige no mínimo 2,5 mm² em circuitos de força. Queda de tensão recalculada com 2,5 mm²: ' + fmt(cabo.dv) + ' %.';
+    det += ' A capacidade de condução de corrente do cabo pedia apenas ' + fmt(cabo.bitolaAmp, 1).replace(',0', '') + ' mm², mas a Tabela 47 exige no mínimo 2,5 mm² em circuitos de força. Queda de tensão recalculada com 2,5 mm²: ' + fmt(cabo.dv) + ' %.';
   } else {
-    det += ' Capacidade de condução de ' + fmt(cabo.iz, 1).replace(',0', '') + ' A.';
+    det += ' Capacidade de condução de corrente do cabo: ' + fmt(cabo.iz, 1).replace(',0', '') + ' A.';
   }
   if (cabo.excede) det += ' Atenção: mesmo com 120 mm² a queda passa de ' + DV_MAX + ' %. Reduza a distância ou use cabos em paralelo.';
   $('cDet').textContent = det;
+
+  // Diagnóstico detalhado quando a queda de tensão (e não a capacidade de corrente) define a bitola
+  const diag = $('cDiag');
+  if (cabo.criterio === 'Queda de Tensão') {
+    const bm = c => fmt(c, c % 1 ? 1 : 0) + ' mm²';
+    const exc = cabo.dvAnt - DV_MAX;
+    diag.innerHTML = '<p class="font-display text-xl text-white mb-1">Diagnóstico: a queda de tensão definiu a bitola</p>' + htmlLinhas([
+      ['Bitola pela capacidade de corrente do cabo', bm(cabo.bitolaAmp) + (cabo.minAplicada ? ' (elevada a 2,5 mm² pela Tabela 47)' : ''), 'Corrente corrigida (In ÷ FCA): ' + fmt(cabo.Icorr) + ' A'],
+      ['Queda de tensão na bitola anterior (' + bm(cabo.bitolaAnt) + ')', fmt(cabo.dvAnt) + ' %', 'Limite máximo permitido: ' + fmt(DV_MAX) + ' % · <span class="text-ember font-semibold">ultrapassou em ' + fmt(exc) + ' pontos percentuais</span>'],
+      ['Queda de tensão final (' + bm(cabo.bitola) + ')', fmt(cabo.dv) + ' %', cabo.excede ? '<span class="text-ember font-semibold">Ainda acima do limite de ' + fmt(DV_MAX) + ' %</span>' : 'Dentro do limite de ' + fmt(DV_MAX) + ' %'],
+      ['Parâmetros que causaram a queda', 'L = ' + fnum(L) + ' m · I = ' + fmt(In) + ' A · V = ' + V + ' V', 'ΔV% = (' + (mono ? '2' : '√3') + ' × ρ × L × I ÷ S) ÷ V × 100, com ρ = 0,0214 Ω·mm²/m']
+    ]);
+    diag.classList.remove('hidden');
+  } else {
+    diag.innerHTML = '';
+    diag.classList.add('hidden');
+  }
 
   const peTxt = fmt(PE[cabo.bitola], PE[cabo.bitola] % 1 ? 1 : 0) + ' mm²';
   const forma = formacaoCabos(cabo, cabo2, mono, V, partida, peTxt);
